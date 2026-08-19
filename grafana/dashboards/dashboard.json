@@ -37,7 +37,7 @@
       },
       "id": 8,
       "panels": [],
-      "title": "Bitcoin (BINANCE:BTCUSDT)",
+      "title": "$symbol",
       "type": "row"
     },
     {
@@ -128,11 +128,11 @@
           "queryType": "query",
           "rawQuery": true,
           "refId": "A",
-          "target": "select symbol, price, trade_timestamp from trades where symbol = 'BINANCE:BTCUSDT' and trade_timestamp>$__timeFrom and trade_timestamp<$__timeTo;\n\n\n"
+          "target": "select symbol, price, trade_timestamp from trades where symbol = '$symbol' and trade_timestamp>$__timeFrom and trade_timestamp<$__timeTo;\n\n\n"
         }
       ],
       "timeFrom": "5m",
-      "title": "Price BTC",
+      "title": "Price ($symbol)",
       "type": "timeseries"
     },
     {
@@ -202,7 +202,7 @@
           "queryType": "query",
           "rawQuery": true,
           "refId": "A",
-          "target": "select symbol, price_volume_multiply, ingest_timestamp from running_averages_15_sec where symbol='BINANCE:BTCUSDT';"
+          "target": "select symbol, price_volume_multiply, ingest_timestamp from running_averages_15_sec where symbol='$symbol';"
         }
       ],
       "title": "Average price*volume from last 15 seconds",
@@ -294,11 +294,11 @@
           "queryType": "query",
           "rawQuery": true,
           "refId": "A",
-          "target": "select symbol, volume, trade_timestamp from trades where symbol = 'BINANCE:BTCUSDT' and trade_timestamp>$__timeFrom and trade_timestamp<$__timeTo;"
+          "target": "select symbol, volume, trade_timestamp from trades where symbol = '$symbol' and trade_timestamp>$__timeFrom and trade_timestamp<$__timeTo;"
         }
       ],
       "timeFrom": "5m",
-      "title": "Volume BTC",
+      "title": "Volume ($symbol)",
       "type": "timeseries"
     }
   ],
@@ -307,7 +307,29 @@
   "style": "dark",
   "tags": [],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "current": {
+          "selected": false,
+          "text": "AAPL",
+          "value": "AAPL"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "name": "symbol",
+        "options": [
+          { "selected": true, "text": "AAPL", "value": "AAPL" },
+          { "selected": false, "text": "MSFT", "value": "MSFT" },
+          { "selected": false, "text": "TSLA", "value": "TSLA" },
+          { "selected": false, "text": "AMZN", "value": "AMZN" }
+        ],
+        "query": "AAPL,MSFT,TSLA,AMZN",
+        "queryValue": "",
+        "skipUrlSync": false,
+        "type": "custom"
+      }
+    ]
   },
   "time": {
     "from": "now-6h",
@@ -319,7 +341,7 @@
     ]
   },
   "timezone": "",
-  "title": "Finnhub sample BTC dashboard",
+  "title": "Finnhub Live Market Dashboard",
   "uid": "oaK8xaOVz",
   "version": 1,
   "weekStart": ""
