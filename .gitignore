@@ -5,3 +5,7 @@ terraform-k8s/terraform.tfstate
 terraform-k8s/terraform.tfstate.backup
 terraform-k8s/.terraform.lock.hcl
 .env
+
+# raw screen recording, exceeds GitHub's 100MB file limit - the trimmed
+# clips (pipeline-demo-narrated.mp4 etc.) are what's actually used
+Demo/pipeline-demo.mp4
