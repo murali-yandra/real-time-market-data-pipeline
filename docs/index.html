@@ -1,0 +1,420 @@
+<title>Finnhub Streaming Pipeline</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #eef2f0;
+    --surface: #ffffff;
+    --surface-2: #e6ebe8;
+    --text: #14181b;
+    --text-muted: #566067;
+    --border: #d7ded9;
+    --accent: #0f7a6b;
+    --accent-soft: #dcefe9;
+    --up: #1e8e5a;
+    --down: #b8422f;
+    --shadow: 0 1px 2px rgba(20,24,27,0.04), 0 8px 24px rgba(20,24,27,0.06);
+    --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "URW Palladio L", serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", "IBM Plex Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0a0d0f;
+      --surface: #12161a;
+      --surface-2: #1b2126;
+      --text: #e7ecee;
+      --text-muted: #8b98a1;
+      --border: #232b31;
+      --accent: #4fd8c4;
+      --accent-soft: #17302c;
+      --up: #3ecf8e;
+      --down: #f2685e;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px rgba(0,0,0,0.45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a0d0f;
+    --surface: #12161a;
+    --surface-2: #1b2126;
+    --text: #e7ecee;
+    --text-muted: #8b98a1;
+    --border: #232b31;
+    --accent: #4fd8c4;
+    --accent-soft: #17302c;
+    --up: #3ecf8e;
+    --down: #f2685e;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px rgba(0,0,0,0.45);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); color: var(--text); }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 400; text-wrap: balance; margin: 0; }
+  code, .mono { font-family: var(--font-mono); }
+
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- ticker strip ---- */
+  .ticker-outer {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    overflow: hidden; white-space: nowrap;
+  }
+  .ticker-track {
+    display: inline-flex; gap: 48px; padding: 9px 0;
+    animation: scroll-left 32s linear infinite;
+  }
+  .ticker-outer:hover .ticker-track { animation-play-state: paused; }
+  @keyframes scroll-left {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  .tick { font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); display: inline-flex; gap: 8px; align-items: baseline; }
+  .tick b { color: var(--text); font-weight: 600; }
+  .tick .up { color: var(--up); }
+  .tick .down { color: var(--down); }
+  @media (prefers-reduced-motion: reduce) {
+    .ticker-track { animation: none; }
+  }
+
+  /* ---- hero ---- */
+  header.hero { padding: 76px 0 56px; }
+  .eyebrow {
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 18px; display: flex; align-items: center; gap: 8px;
+  }
+  .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--up); box-shadow: 0 0 0 3px var(--accent-soft); }
+  h1.title { font-size: clamp(34px, 5vw, 52px); line-height: 1.12; letter-spacing: -0.01em; }
+  p.pitch { font-size: 19px; color: var(--text-muted); max-width: 60ch; margin: 20px 0 0; }
+  .cta-row { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--font-body); font-size: 14px; font-weight: 600; padding: 11px 20px; border-radius: 6px;
+    border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .btn.primary:hover { text-decoration: none; filter: brightness(1.06); }
+  .btn.ghost { background: transparent; color: var(--text); }
+  .btn.ghost:hover { text-decoration: none; border-color: var(--accent); }
+
+  /* ---- sections ---- */
+  section { padding: 52px 0; border-top: 1px solid var(--border); }
+  section.no-border { border-top: none; }
+  .kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; }
+  h2.h { font-size: 28px; margin-bottom: 8px; }
+  p.lede { color: var(--text-muted); max-width: 68ch; margin: 0 0 32px; font-size: 15.5px; }
+
+  /* ---- architecture diagram ---- */
+  .diagram-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px 8px; box-shadow: var(--shadow); }
+  .flow-list { list-style: none; margin: 28px 0 0; padding: 0; counter-reset: layer; }
+  .flow-list li { counter-increment: layer; display: grid; grid-template-columns: 30px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); }
+  .flow-list li:first-child { border-top: none; }
+  .flow-list li::before {
+    content: counter(layer); font-family: var(--font-mono); font-size: 12px; color: var(--accent);
+    width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--accent); display: flex; align-items: center; justify-content: center;
+  }
+  .flow-list b { font-weight: 600; }
+  .flow-list .desc { color: var(--text-muted); font-size: 14.5px; margin-top: 2px; }
+
+  /* ---- fix log ---- */
+  .fix-grid { display: grid; gap: 14px; }
+  .fix { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .fix-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .fix-head .tag { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); padding: 2px 7px; border-radius: 4px; }
+  .fix-head b { font-size: 15.5px; }
+  .fix p { margin: 8px 0 0; color: var(--text-muted); font-size: 14.5px; }
+  .fix .file { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-muted); }
+
+  /* ---- stack badges ---- */
+  .stack-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .badge { font-family: var(--font-mono); font-size: 13px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+
+  /* ---- demo video ---- */
+  .demo-video-card {
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    background: var(--surface-2); box-shadow: var(--shadow);
+  }
+  .demo-video { display: block; width: 100%; height: auto; background: #000; }
+  .demo-caption {
+    margin: 0; padding: 14px 18px; font-size: 13.5px; color: var(--text-muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ---- evidence table ---- */
+  .evidence { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); }
+  .evidence-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .evidence-head .status { font-family: var(--font-mono); font-size: 12px; color: var(--up); display: flex; align-items: center; gap: 6px; }
+  .evidence-head .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--up); }
+  table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 18px; font-variant-numeric: tabular-nums; }
+  th { color: var(--text-muted); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--border); }
+  tbody tr + tr td { border-top: 1px solid var(--border); }
+  .table-scroll { overflow-x: auto; }
+
+  /* ---- run block ---- */
+  pre {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px;
+    overflow-x: auto; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6; margin: 0;
+  }
+  .run-steps { display: grid; gap: 16px; }
+  .run-steps .stepnote { color: var(--text-muted); font-size: 14px; }
+
+  footer { padding: 44px 0 64px; }
+  .footer-links { display: flex; gap: 20px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 13.5px; }
+  .footer-note { color: var(--text-muted); font-size: 13px; margin-top: 22px; }
+</style>
+
+<div class="ticker-outer" aria-hidden="true">
+  <div class="ticker-track">
+    <span class="tick"><b>AAPL</b><span class="up">325.43</span></span>
+    <span class="tick"><b>MSFT</b><span class="down">266.18</span></span>
+    <span class="tick"><b>TSLA</b><span class="up">137.99</span></span>
+    <span class="tick"><b>AMZN</b><span class="up">255.45</span></span>
+    <span class="tick"><b>AAPL</b><span class="down">324.38</span></span>
+    <span class="tick"><b>MSFT</b><span class="up">267.38</span></span>
+    <span class="tick"><b>TSLA</b><span class="down">138.86</span></span>
+    <span class="tick"><b>AMZN</b><span class="up">255.00</span></span>
+    <!-- duplicate for seamless loop -->
+    <span class="tick"><b>AAPL</b><span class="up">325.43</span></span>
+    <span class="tick"><b>MSFT</b><span class="down">266.18</span></span>
+    <span class="tick"><b>TSLA</b><span class="up">137.99</span></span>
+    <span class="tick"><b>AMZN</b><span class="up">255.45</span></span>
+    <span class="tick"><b>AAPL</b><span class="down">324.38</span></span>
+    <span class="tick"><b>MSFT</b><span class="up">267.38</span></span>
+    <span class="tick"><b>TSLA</b><span class="down">138.86</span></span>
+    <span class="tick"><b>AMZN</b><span class="up">255.00</span></span>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Live pipeline &middot; runs locally with one command</div>
+    <h1 class="title">A market-data pipeline that actually streams.</h1>
+    <p class="pitch">Finnhub trade data flows through Kafka, gets transformed by a Spark Structured Streaming job, lands in Cassandra, and renders on a live Grafana dashboard. The repo's build had quietly stopped working; this is the rebuilt version, packaged into a single <code class="mono">docker-compose up</code>.</p>
+    <div class="cta-row">
+      <a class="btn primary" href="#run">Run it yourself &rarr;</a>
+      <a class="btn ghost" href="#fixes">What was broken &rarr;</a>
+    </div>
+  </div>
+</header>
+
+<section class="no-border">
+  <div class="wrap">
+    <div class="kicker">Architecture</div>
+    <h2 class="h">Five layers, one continuous stream</h2>
+    <p class="lede">Every layer is a separate container. Data moves through them in one direction, transformed once at each stage. No batching, no polling.</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 820 190" width="100%" role="img" aria-label="Architecture flow: FinnhubProducer to Kafka to Spark StreamProcessor to Cassandra to Grafana">
+        <style>
+          .node-box { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
+          .node-box.accent { stroke: var(--accent); }
+          .node-title { font-family: var(--font-mono); font-size: 13px; fill: var(--text); font-weight: 600; }
+          .node-sub { font-family: var(--font-body); font-size: 10.5px; fill: var(--text-muted); }
+          .flow-line { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+          .flow-arrow { fill: var(--accent); }
+        </style>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" class="flow-arrow" />
+          </marker>
+        </defs>
+
+        <!-- nodes -->
+        <g>
+          <rect x="10" y="55" width="140" height="70" rx="8" class="node-box accent"/>
+          <text x="80" y="86" text-anchor="middle" class="node-title">Producer</text>
+          <text x="80" y="103" text-anchor="middle" class="node-sub">Python + WebSocket</text>
+        </g>
+        <g>
+          <rect x="180" y="55" width="140" height="70" rx="8" class="node-box"/>
+          <text x="250" y="86" text-anchor="middle" class="node-title">Kafka</text>
+          <text x="250" y="103" text-anchor="middle" class="node-sub">Avro-encoded topic</text>
+        </g>
+        <g>
+          <rect x="350" y="55" width="140" height="70" rx="8" class="node-box"/>
+          <text x="420" y="86" text-anchor="middle" class="node-title">Spark</text>
+          <text x="420" y="103" text-anchor="middle" class="node-sub">Structured Streaming</text>
+        </g>
+        <g>
+          <rect x="520" y="55" width="140" height="70" rx="8" class="node-box"/>
+          <text x="590" y="86" text-anchor="middle" class="node-title">Cassandra</text>
+          <text x="590" y="103" text-anchor="middle" class="node-sub">trades + aggregates</text>
+        </g>
+        <g>
+          <rect x="670" y="55" width="140" height="70" rx="8" class="node-box accent"/>
+          <text x="740" y="86" text-anchor="middle" class="node-title">Grafana</text>
+          <text x="740" y="103" text-anchor="middle" class="node-sub">500ms refresh</text>
+        </g>
+
+        <!-- flow arrows -->
+        <path d="M150,90 L178,90" class="flow-line" marker-end="url(#arrow)"/>
+        <path d="M320,90 L348,90" class="flow-line" marker-end="url(#arrow)"/>
+        <path d="M490,90 L518,90" class="flow-line" marker-end="url(#arrow)"/>
+        <path d="M660,90 L668,90" class="flow-line" marker-end="url(#arrow)"/>
+      </svg>
+    </div>
+
+    <ol class="flow-list">
+      <li>
+        <div>
+          <b>Ingestion: FinnhubProducer.</b>
+          <div class="desc">Subscribes to the Finnhub trade WebSocket, Avro-encodes each message against <code>trades.avsc</code>, publishes to Kafka. Falls back to a synthetic trade generator when no API token is set, so the pipeline runs without a Finnhub account.</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Message broker: Kafka + Zookeeper.</b>
+          <div class="desc">Single-partition <code>market</code> topic. Kafdrop sits alongside as a browsable UI onto the topic.</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Stream processing: StreamProcessor (Scala/Spark).</b>
+          <div class="desc">Two concurrent queries. One continuously reshapes raw trades into Cassandra rows; the other computes a 15-second watermarked rolling average of price&times;volume per symbol on a 5-second trigger.</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Storage: Cassandra.</b>
+          <div class="desc">Two tables created on startup from <code>cassandra-setup.cql</code>: <code>trades</code> (partitioned by symbol) and <code>running_averages_15_sec</code>.</div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Visualization: Grafana.</b>
+          <div class="desc">Live dashboard over the Cassandra plugin, refreshing every 500ms, with a symbol switcher across the tracked tickers.</div>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="fixes">
+  <div class="wrap">
+    <div class="kicker">Engineering log</div>
+    <h2 class="h">What was actually broken</h2>
+    <p class="lede">The repo hadn't been built in a while. Getting it running again meant tracing five separate failures, not just swapping one image tag.</p>
+
+    <div class="fix-grid">
+      <div class="fix">
+        <div class="fix-head"><span class="tag">build</span><b>Base Spark image was deleted from GCR</b></div>
+        <p><span class="file">StreamProcessor/Dockerfile</span> pulled from <code>gcr.io/spark-operator/spark:v3.0.0</code>, which no longer resolves. Rebuilt the image from a plain <code>eclipse-temurin</code> JRE, with Spark 3.0.3 installed straight from the Apache release archive (it never removes old versions).</p>
+      </div>
+      <div class="fix">
+        <div class="fix-head"><span class="tag">bug</span><b>Malformed subscribe message</b></div>
+        <p>In <span class="file">FinnhubProducer.py</span>, the WebSocket subscribe call built its JSON with an f-string containing literal braces, so it never actually sent a valid subscription. Replaced with <code>json.dumps(...)</code>.</p>
+      </div>
+      <div class="fix">
+        <div class="fix-head"><span class="tag">infra</span><b>No way to run it without a Kubernetes cluster</b></div>
+        <p>The only runnable path needed Minikube, Terraform, Helm, and a live spark-operator install. Added a self-contained <code>docker-compose.yml</code> running the same application code over plain container networking and Spark's <code>local[*]</code> mode.</p>
+      </div>
+      <div class="fix">
+        <div class="fix-head"><span class="tag">race</span><b>Producer crash-looped on startup</b></div>
+        <p>Kafka's broker wasn't always ready before the producer's first connection attempt, and the client's default timeout was too short to survive it. Added retry-with-backoff plus a longer connection timeout in <code>load_producer</code>.</p>
+      </div>
+      <div class="fix">
+        <div class="fix-head"><span class="tag">ux</span><b>Dashboard was hardcoded to one symbol</b></div>
+        <p>The provisioned Grafana dashboard only ever queried <code>BINANCE:BTCUSDT</code>. Added a <code>$symbol</code> template variable so it switches live between the four tickers actually being tracked.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Stack</div>
+    <h2 class="h">Built with</h2>
+    <div class="stack-grid">
+      <span class="badge">Python</span>
+      <span class="badge">Scala</span>
+      <span class="badge">Apache Kafka</span>
+      <span class="badge">Spark Structured Streaming</span>
+      <span class="badge">Apache Cassandra</span>
+      <span class="badge">Grafana</span>
+      <span class="badge">Avro</span>
+      <span class="badge">Docker Compose</span>
+      <span class="badge">Kubernetes + Helm</span>
+      <span class="badge">Terraform</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Demo</div>
+    <h2 class="h">See it running</h2>
+    <p class="lede">A short recording of the live dashboard and the Kafka topic filling up goes here.</p>
+    <div class="demo-video-card">
+      <video class="demo-video" controls playsinline preload="metadata">
+        <source src="demo.mp4" type="video/mp4">
+      </video>
+      <p class="demo-caption">A narrated walkthrough: the Kafka topic filling up, then the live Grafana dashboard switching between tracked symbols. Click play for sound.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Verification</div>
+    <h2 class="h">Rows pulled from an actual run</h2>
+    <p class="lede">Queried straight out of Cassandra during a live <code>docker-compose up</code> session on 2026-08-17. These are the real values that run produced, not written for this page.</p>
+    <div class="evidence">
+      <div class="evidence-head">
+        <span class="mono" style="font-size:13px;">market.trades</span>
+        <span class="status">verified locally &middot; docker-compose up --build</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Symbol</th><th>Price</th><th>Volume</th><th>Trade timestamp</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>AAPL</td><td>332.97</td><td>309.05</td><td>2026-08-17 15:34:07.251</td></tr>
+            <tr><td>MSFT</td><td>266.18</td><td>98.64</td><td>2026-08-17 15:32:28.071</td></tr>
+            <tr><td>TSLA</td><td>137.99</td><td>368.22</td><td>2026-08-17 15:22:37.000</td></tr>
+            <tr><td>AMZN</td><td>255.45</td><td>374.09</td><td>2026-08-17 15:32:29.074</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="run">
+  <div class="wrap">
+    <div class="kicker">Try it</div>
+    <h2 class="h">Run the whole pipeline in one command</h2>
+    <p class="lede">No Finnhub account, no Kubernetes cluster. Just Docker.</p>
+    <div class="run-steps">
+      <div>
+        <pre>git clone https://github.com/murali-yandra/real-time-market-data-pipeline.git
+cd real-time-market-data-pipeline
+docker-compose up --build</pre>
+        <p class="stepnote">Grafana at <code>localhost:3000</code> (admin/admin) &middot; Kafdrop at <code>localhost:19000</code>. FinnhubProducer generates synthetic trades by default; drop a real token into <code>.env</code> if you want live data instead.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-links">
+      <a href="https://github.com/murali-yandra/real-time-market-data-pipeline">Source on GitHub &rarr;</a>
+      <a href="https://finnhub.io">Finnhub API &rarr;</a>
+    </div>
+    <p class="footer-note">Originally built for a master's thesis on stream processing; this pass got the build working again, added a Kubernetes-free way to run it, and made the dashboard usable for more than one symbol.</p>
+  </div>
+</footer>
