@@ -1,0 +1,127 @@
+# Runs the same app code as the Terraform/K8s deployment, just over plain
+# docker networking instead of a real cluster - no Minikube/Terraform needed.
+# FinnhubProducer defaults to mock data; see .env.example for a real token.
+
+services:
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:6.2.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+
+  kafka:
+    build:
+      context: ./kafka
+      dockerfile: Dockerfile
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+
+  # waits for the broker then creates the "market" topic
+  kafka-init:
+    image: confluentinc/cp-kafka:6.2.0
+    container_name: kafka-init
+    depends_on:
+      - kafka
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "waiting for kafka..."
+        until kafka-topics --bootstrap-server kafka:29092 --list > /dev/null 2>&1; do sleep 2; done
+        echo "creating market topic"
+        kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic market --replication-factor 1 --partitions 1
+        kafka-topics --bootstrap-server kafka:29092 --list
+    restart: "no"
+
+  kafdrop:
+    image: obsidiandynamics/kafdrop:3.30.0
+    container_name: kafdrop
+    depends_on:
+      - kafka
+    ports:
+      - "19000:9000"
+    environment:
+      KAFKA_BROKERCONNECT: "kafka:29092"
+
+  cassandra:
+    build:
+      context: ./cassandra
+      dockerfile: Dockerfile
+    container_name: cassandra
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: "CassandraCluster"
+      CASSANDRA_DC: "DataCenter1"
+      CASSANDRA_RACK: "Rack1"
+      CASSANDRA_ENDPOINT_SNITCH: "GossipingPropertyFileSnitch"
+      HEAP_NEWSIZE: "128M"
+      MAX_HEAP_SIZE: "256M"
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # waits for cassandra to be healthy then loads the keyspace/tables
+  cassandra-init:
+    build:
+      context: ./cassandra
+      dockerfile: Dockerfile
+    container_name: cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c", "echo loading cassandra keyspace && cqlsh cassandra -f /cassandra-setup.cql"]
+    restart: "no"
+
+  spark:
+    build:
+      context: ./StreamProcessor
+      dockerfile: Dockerfile
+    container_name: spark
+    depends_on:
+      - kafka-init
+      - cassandra-init
+    restart: unless-stopped
+
+  finnhubproducer:
+    build:
+      context: ./FinnhubProducer
+      dockerfile: Dockerfile
+    container_name: finnhubproducer
+    depends_on:
+      - kafka-init
+    environment:
+      KAFKA_SERVER: "kafka"
+      KAFKA_PORT: "29092"
+      KAFKA_TOPIC_NAME: "market"
+      FINNHUB_STOCKS_TICKERS: "${FINNHUB_STOCKS_TICKERS:-['AAPL','MSFT','TSLA','AMZN']}"
+      FINNHUB_VALIDATE_TICKERS: "${FINNHUB_VALIDATE_TICKERS:-0}"
+      FINNHUB_API_TOKEN: "${FINNHUB_API_TOKEN:-mock}"
+    restart: unless-stopped
+
+  grafana:
+    build:
+      context: ./grafana
+      dockerfile: Dockerfile
+    container_name: grafana
+    depends_on:
+      - cassandra-init
+    ports:
+      - "3000:3000"
