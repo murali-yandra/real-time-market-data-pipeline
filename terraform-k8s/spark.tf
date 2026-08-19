@@ -1,6 +1,9 @@
 resource "helm_release" "spark-on-k8s" {
   name       = "spark-on-k8s"
-  repository = "https://googlecloudplatform.github.io/spark-on-k8s-operator"
+  # the original googlecloudplatform/spark-on-k8s-operator project (and its
+  # gcr.io/spark-operator/* images) is retired - kubeflow/spark-operator is
+  # the maintained successor of the same v1beta2 SparkApplication CRD.
+  repository = "https://kubeflow.github.io/spark-operator"
   chart      = "spark-operator"
   namespace  = "spark-operator"
   create_namespace = true

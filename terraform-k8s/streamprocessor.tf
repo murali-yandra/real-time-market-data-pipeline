@@ -16,7 +16,7 @@ spec:
   imagePullPolicy: Never
   mainClass: StreamProcessor
   mainApplicationFile: "local:///opt/spark/jars/streamprocessor-assembly-1.0.jar"
-  sparkVersion: "3.0.0"
+  sparkVersion: "3.0.3"
   restartPolicy:
     type: OnFailure
     onFailureRetries: 3
