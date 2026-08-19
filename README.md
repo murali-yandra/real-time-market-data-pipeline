@@ -5,6 +5,18 @@ The related master's thesis is shared on Google Drive here:  https://drive.googl
 The project is a streaming data pipeline based on Finnhub.io API/websocket real-time trading data created for a sake of my master's thesis related to stream processing.
 It is designed with a purpose to showcase key aspects of streaming pipeline development & architecture, providing low latency, scalability & availability.
 
+## Quick local demo (docker-compose)
+
+If you just want to see it running without setting up Minikube/Terraform, there's a root-level `docker-compose.yml` for that now:
+
+```bash
+docker-compose up --build
+```
+
+Grafana comes up on localhost:3000 (login admin/admin) and Kafdrop (a Kafka topic browser) on localhost:19000. FinnhubProducer runs in mock-data mode by default, so it makes up trades for AAPL, MSFT, TSLA and AMZN instead of needing a real Finnhub account - copy `.env.example` to `.env` and drop in a real `FINNHUB_API_TOKEN` if you want actual market data instead.
+
+Same producer, Spark job, Cassandra schema and Grafana dashboard as the Kubernetes setup below, just running over plain Docker networking with Spark in `local[*]` mode rather than a real cluster.
+
 ## Architecture
 
 ![finnhub_streaming_data_pipeline_diagram drawio (4)](https://user-images.githubusercontent.com/75480707/218998119-12d514ef-8e10-40e7-a638-afaa728e6b4f.png)
@@ -35,6 +47,8 @@ You can also modify it for your liking from UI - but if you want to save anythin
 Remember that if you change namespace name in Terraform variables you need to apply it into that command as well.
 
 ## Setup & deployment
+
+(this is the Minikube/Terraform path - if you just want to try the pipeline out, the docker-compose section above is a lot less setup, and it's the one I've actually run end to end recently. The image references below are fixed but I haven't re-verified the full Minikube deploy since.)
 
 The application is designed to be deployed on a local Minikube cluster. However, the deployment into EKS/GKE/AKS should be quite straight-forward, with tweaking deployment settings for providers, volumes etc.
 
@@ -69,9 +83,9 @@ terraform apply
 
 There is definitely some room for improvement for the pipeline. The solution itself has some issues at the moment and there are some ideas that would enable its full potential in production:
 
-- November 2023 update: deleted SparkOperator image
+- November 2023 update: deleted SparkOperator image (fixed)
 
-It seems that the SparkOperator image from Google Container Registry is deleted, therefore the pipeline will fail to build. If you would like to run the pipeline on your own, you will need to replace the Spark image first and possibly alter some configuration settings.
+Turns out the `gcr.io/spark-operator/spark:v3.0.0` image referenced in `StreamProcessor/Dockerfile` really was gone from GCR. Rebuilt that Dockerfile off a plain eclipse-temurin JRE image and pulled Spark 3.0.3 straight from the Apache archive instead (those old releases don't get deleted), which is what the docker-compose demo now runs via `spark-submit --master local[*]`. Also pointed the spark-operator Helm chart in `terraform-k8s/spark.tf` at kubeflow/spark-operator, since the original googlecloudplatform project is retired too.
 
 - Cloud deployment
 
