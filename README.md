@@ -1,8 +1,6 @@
-The related master's thesis is shared on Google Drive here:  https://drive.google.com/file/d/17BBSlaHi5MKmo0qygaceogeOweqCWx9n/view?usp=drivesdk
----
 # Finnhub Streaming Data Pipeline
 
-The project is a streaming data pipeline based on Finnhub.io API/websocket real-time trading data created for a sake of my master's thesis related to stream processing.
+The project is a streaming data pipeline built on Finnhub.io's API/websocket real-time trading data. I built it to learn how production streaming systems actually work end to end, rather than just reading about them.
 It is designed with a purpose to showcase key aspects of streaming pipeline development & architecture, providing low latency, scalability & availability.
 
 ## Quick local demo (docker-compose)

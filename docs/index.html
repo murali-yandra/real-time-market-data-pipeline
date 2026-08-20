@@ -202,7 +202,7 @@
   <div class="wrap">
     <div class="eyebrow">Live pipeline &middot; runs locally with one command</div>
     <h1 class="title">A market-data pipeline that actually streams.</h1>
-    <p class="pitch">Finnhub trade data flows through Kafka, gets transformed by a Spark Structured Streaming job, lands in Cassandra, and renders on a live Grafana dashboard. The repo's build had quietly stopped working; this is the rebuilt version, packaged into a single <code class="mono">docker-compose up</code>.</p>
+    <p class="pitch">Finnhub trade data flows through Kafka, gets transformed by a Spark Structured Streaming job, lands in Cassandra, and renders on a live Grafana dashboard. Built to learn how a real streaming pipeline holds together end to end, packaged into a single <code class="mono">docker-compose up</code>.</p>
     <div class="cta-row">
       <a class="btn primary" href="#run">Run it yourself &rarr;</a>
       <a class="btn ghost" href="#fixes">What was broken &rarr;</a>
@@ -415,6 +415,6 @@ docker-compose up --build</pre>
       <a href="https://github.com/murali-yandra/real-time-market-data-pipeline">Source on GitHub &rarr;</a>
       <a href="https://finnhub.io">Finnhub API &rarr;</a>
     </div>
-    <p class="footer-note">Originally built for a master's thesis on stream processing; this pass got the build working again, added a Kubernetes-free way to run it, and made the dashboard usable for more than one symbol.</p>
+    <p class="footer-note">Built out of curiosity about how production streaming pipelines actually work; the engineering log above tracks the failures found and fixed along the way, including a Kubernetes-free way to run it and a dashboard that now works for more than one symbol.</p>
   </div>
 </footer>
