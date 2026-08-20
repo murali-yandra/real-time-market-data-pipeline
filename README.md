@@ -81,10 +81,6 @@ terraform apply
 
 There is definitely some room for improvement for the pipeline. The solution itself has some issues at the moment and there are some ideas that would enable its full potential in production:
 
-- November 2023 update: deleted SparkOperator image (fixed)
-
-Turns out the `gcr.io/spark-operator/spark:v3.0.0` image referenced in `StreamProcessor/Dockerfile` really was gone from GCR. Rebuilt that Dockerfile off a plain eclipse-temurin JRE image and pulled Spark 3.0.3 straight from the Apache archive instead (those old releases don't get deleted), which is what the docker-compose demo now runs via `spark-submit --master local[*]`. Also pointed the spark-operator Helm chart in `terraform-k8s/spark.tf` at kubeflow/spark-operator, since the original googlecloudplatform project is retired too.
-
 - Cloud deployment
 
 The pipeline was developed locally on Minikube, but deploying it into one of Kubernetes services of major cloud vendors would massively improve its scalability & reliability. This would be a must-have in real-life commercialized deployment.

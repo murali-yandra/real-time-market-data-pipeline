@@ -205,7 +205,7 @@
     <p class="pitch">Finnhub trade data flows through Kafka, gets transformed by a Spark Structured Streaming job, lands in Cassandra, and renders on a live Grafana dashboard. Built to learn how a real streaming pipeline holds together end to end, packaged into a single <code class="mono">docker-compose up</code>.</p>
     <div class="cta-row">
       <a class="btn primary" href="#run">Run it yourself &rarr;</a>
-      <a class="btn ghost" href="#fixes">What was broken &rarr;</a>
+      <a class="btn ghost" href="#stack">See the stack &rarr;</a>
     </div>
   </div>
 </header>
@@ -302,38 +302,38 @@
   </div>
 </section>
 
-<section id="fixes">
+<section id="design-notes">
   <div class="wrap">
-    <div class="kicker">Engineering log</div>
-    <h2 class="h">What was actually broken</h2>
-    <p class="lede">The repo hadn't been built in a while. Getting it running again meant tracing five separate failures, not just swapping one image tag.</p>
+    <div class="kicker">Design notes</div>
+    <h2 class="h">Choices worth calling out</h2>
+    <p class="lede">A pipeline like this is a stack of small decisions. These are the ones that shaped how the whole thing behaves.</p>
 
     <div class="fix-grid">
       <div class="fix">
-        <div class="fix-head"><span class="tag">build</span><b>Base Spark image was deleted from GCR</b></div>
-        <p><span class="file">StreamProcessor/Dockerfile</span> pulled from <code>gcr.io/spark-operator/spark:v3.0.0</code>, which no longer resolves. Rebuilt the image from a plain <code>eclipse-temurin</code> JRE, with Spark 3.0.3 installed straight from the Apache release archive (it never removes old versions).</p>
+        <div class="fix-head"><b>Avro as the wire format</b></div>
+        <p>Every trade is Avro-encoded against <span class="file">trades.avsc</span> before it hits Kafka, so the schema is enforced at the boundary. Adding a field later means evolving the schema, not breaking Spark on the next deploy.</p>
       </div>
       <div class="fix">
-        <div class="fix-head"><span class="tag">bug</span><b>Malformed subscribe message</b></div>
-        <p>In <span class="file">FinnhubProducer.py</span>, the WebSocket subscribe call built its JSON with an f-string containing literal braces, so it never actually sent a valid subscription. Replaced with <code>json.dumps(...)</code>.</p>
+        <div class="fix-head"><b>Docker-compose as a first-class path</b></div>
+        <p>The full stack runs in one command over plain container networking with Spark in <code>local[*]</code> mode. Same application code as the Kubernetes deploy, no Minikube, Terraform, or Helm required just to see it work end to end.</p>
       </div>
       <div class="fix">
-        <div class="fix-head"><span class="tag">infra</span><b>No way to run it without a Kubernetes cluster</b></div>
-        <p>The only runnable path needed Minikube, Terraform, Helm, and a live spark-operator install. Added a self-contained <code>docker-compose.yml</code> running the same application code over plain container networking and Spark's <code>local[*]</code> mode.</p>
+        <div class="fix-head"><b>Synthetic trades when no token is set</b></div>
+        <p>The producer generates a realistic stream for AAPL, MSFT, TSLA and AMZN if no <code>FINNHUB_API_TOKEN</code> is present, so the pipeline runs without a Finnhub account and doesn't burn rate limit while iterating on downstream code.</p>
       </div>
       <div class="fix">
-        <div class="fix-head"><span class="tag">race</span><b>Producer crash-looped on startup</b></div>
-        <p>Kafka's broker wasn't always ready before the producer's first connection attempt, and the client's default timeout was too short to survive it. Added retry-with-backoff plus a longer connection timeout in <code>load_producer</code>.</p>
+        <div class="fix-head"><b>Reconnect and retry at the edges</b></div>
+        <p>The Kafka broker isn't always ready when the producer starts, so <code>load_producer</code> retries with backoff and a longer connection timeout. Small detail, but the difference between a container that comes up clean and one that crash-loops on cold start.</p>
       </div>
       <div class="fix">
-        <div class="fix-head"><span class="tag">ux</span><b>Dashboard was hardcoded to one symbol</b></div>
-        <p>The provisioned Grafana dashboard only ever queried <code>BINANCE:BTCUSDT</code>. Added a <code>$symbol</code> template variable so it switches live between the four tickers actually being tracked.</p>
+        <div class="fix-head"><b>Grafana dashboard driven by a template variable</b></div>
+        <p>Every panel is parameterized on a <code>$symbol</code> template variable, so the same dashboard flips live between all tracked tickers instead of hardcoding one.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section>
+<section id="stack">
   <div class="wrap">
     <div class="kicker">Stack</div>
     <h2 class="h">Built with</h2>
@@ -415,6 +415,6 @@ docker-compose up --build</pre>
       <a href="https://github.com/murali-yandra/real-time-market-data-pipeline">Source on GitHub &rarr;</a>
       <a href="https://finnhub.io">Finnhub API &rarr;</a>
     </div>
-    <p class="footer-note">Built out of curiosity about how production streaming pipelines actually work; the engineering log above tracks the failures found and fixed along the way, including a Kubernetes-free way to run it and a dashboard that now works for more than one symbol.</p>
+    <p class="footer-note">Built out of curiosity about how production streaming pipelines actually work end to end — Finnhub trades in one side, a live Grafana dashboard out the other, everything in between running in containers.</p>
   </div>
 </footer>
